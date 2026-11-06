@@ -385,6 +385,13 @@ class ClientAsync:
             "params": {"account_id": account_id},
         })
 
+    async def get_txo(self, txo_id):
+        r = await self._req({
+            "method": "get_txo",
+            "params": {"txo_id": txo_id},
+        })
+        return r['txo']
+
     async def get_mc_protocol_txo(self, txo_id):
         return await self._req({
             "method": "get_mc_protocol_txo",

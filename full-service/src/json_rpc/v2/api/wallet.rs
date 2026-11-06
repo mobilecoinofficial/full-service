@@ -1631,6 +1631,7 @@ where
         } => {
             let result = service
                 .validate_sender_memo(&txo_id, &sender_address)
+                .await
                 .map_err(format_error)?;
             JsonCommandResponse::validate_sender_memo { validated: result }
         }

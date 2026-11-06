@@ -479,6 +479,7 @@ class CommandLineInterface:
 
                 mcp_txo = self.client.get_mc_protocol_txo(txo['id'])
                 print('e_memo:', mcp_txo['txo']['e_memo'])
+                print('memo:', _format_memo(txo.get('memo')) or 'none')
             return
 
         own_addresses = self.client.get_addresses(account_id)
@@ -525,6 +526,24 @@ class CommandLineInterface:
                     print('    Received at', address)
                 else:
                     print('    Sent to', address)
+                self._print_txo_memo(txo['txo_id'])
+
+            for txo in t['change_txos']:
+                self._print_txo_memo(txo['txo_id'], label='Change memo')
+
+    def _print_txo_memo(self, txo_id, label='Memo'):
+        """
+        Print the decoded memo of a txo, if the wallet has one. A memo can only
+        be decrypted by the account that received the txo, so memos on outputs
+        sent to addresses outside this wallet are not available.
+        """
+        try:
+            txo = self.client.get_txo(txo_id)
+        except WalletAPIError:
+            return
+        memo = _format_memo(txo.get('memo'))
+        if memo is not None:
+            print('    {}: {}'.format(label, memo))
 
     def send(self, account_id, amount, token, to_address, build_only=False, fee=None):
         token = get_token(token)
@@ -1046,6 +1065,37 @@ def _format_balances(balances):
         return 'Empty'
 
     return '\n'.join(lines)
+
+
+def _format_memo(memo):
+    """Format a decoded txo memo as a single line, or None if there is none."""
+    if not isinstance(memo, dict):
+        return None  # "Unused", or missing.
+
+    def payment_ids(m):
+        parts = []
+        if m.get('payment_request_id') is not None:
+            parts.append('payment request {}'.format(m['payment_request_id']))
+        if m.get('payment_intent_id') is not None:
+            parts.append('payment intent {}'.format(m['payment_intent_id']))
+        return parts
+
+    if 'AuthenticatedSender' in memo:
+        m = memo['AuthenticatedSender']
+        parts = ['authenticated sender {}'.format(m['sender_address_hash'])]
+        return ', '.join(parts + payment_ids(m))
+
+    if 'Destination' in memo:
+        m = memo['Destination']
+        parts = [
+            'destination {}'.format(m['recipient_address_hash']),
+            '{} recipient{}'.format(m['num_recipients'], '' if m['num_recipients'] == '1' else 's'),
+            'fee {}'.format(m['fee']),
+            'total outlay {}'.format(m['total_outlay']),
+        ]
+        return ', '.join(parts + payment_ids(m))
+
+    return json.dumps(memo)
 
 
 def _format_gift_code_status(status):
